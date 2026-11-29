@@ -6,7 +6,7 @@ import { RotationResultModal } from "@/components/rotation-result-modal";
 import { StatusMessage } from "@/components/status-message";
 import { parseLiveSchedule } from "@/lib/live-rotation";
 import { prisma } from "@/lib/prisma";
-import { formatDate } from "@/lib/utils";
+import { formatDate, parseIdList } from "@/lib/utils";
 
 export default async function PublicRotationDepartmentPage({
   params,
@@ -90,12 +90,22 @@ export default async function PublicRotationDepartmentPage({
 
   const closeModalHref = `/rotation/${department.id}?groupId=${selectedGroupId}`;
 
-  const unassignedPeople = (() => {
-    if (!rotation) return [];
-    const assignedIds = new Set(rotation.assignments.map((a) => a.person.id));
-    const rotationGroup = department.groups.find((g) => g.id === rotation.group.id);
-    return rotationGroup?.people.filter((p) => p.active && !assignedIds.has(p.id)) ?? [];
-  })();
+  // Vilka som stod utanför sparas på rotationen. Äldre rotationer saknar listan –
+  // då visas de i skiftet som är markerade som aktiva men inte fick någon zon.
+  const benchedIds = rotation?.benchedPersonIds ? parseIdList(rotation.benchedPersonIds) : null;
+  const unassignedPeople = !rotation
+    ? []
+    : benchedIds
+      ? await prisma.person.findMany({
+          where: { id: { in: benchedIds } },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true }
+        })
+      : (() => {
+          const assignedIds = new Set(rotation.assignments.map((a) => a.person.id));
+          const rotationGroup = department.groups.find((g) => g.id === rotation.group.id);
+          return rotationGroup?.people.filter((p) => p.active && !assignedIds.has(p.id)) ?? [];
+        })();
 
   return (
     <PageShell

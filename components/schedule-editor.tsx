@@ -3,7 +3,15 @@
 import { useMemo, useRef, useState } from "react";
 import { deleteScheduleAction, saveScheduleAction } from "@/app/actions";
 import { SubmitButton } from "@/components/submit-button";
-import { buildSegments, minuteToTime, previewSchedule, timeToMinute } from "@/lib/live-rotation";
+import {
+  ALL_DAYS_MASK,
+  WEEKDAY_LABELS,
+  buildSegments,
+  maskToDays,
+  minuteToTime,
+  previewSchedule,
+  timeToMinute
+} from "@/lib/live-rotation";
 import { cn } from "@/lib/utils";
 
 type BreakRow = { key: string; label: string; start: string; durationMinutes: string };
@@ -17,6 +25,7 @@ type ScheduleEditorProps = {
     name: string;
     startMinute: number;
     endMinute: number;
+    daysMask: number;
     breaks: Array<{ id: string; label: string; startMinute: number; durationMinutes: number }>;
   };
 };
@@ -30,6 +39,13 @@ export function ScheduleEditor({ departmentId, intervalMin, minPassMin, schedule
   const [name, setName] = useState(schedule?.name ?? "");
   const [start, setStart] = useState(minuteToTime(schedule?.startMinute ?? 6 * 60));
   const [end, setEnd] = useState(minuteToTime(schedule?.endMinute ?? 14 * 60 + 30));
+  const [days, setDays] = useState<number[]>(() => maskToDays(schedule?.daysMask ?? ALL_DAYS_MASK));
+
+  function toggleDay(day: number) {
+    setDays((current) =>
+      current.includes(day) ? current.filter((item) => item !== day) : [...current, day].sort((a, b) => a - b)
+    );
+  }
   const [breaks, setBreaks] = useState<BreakRow[]>(
     () =>
       schedule?.breaks
@@ -59,6 +75,7 @@ export function ScheduleEditor({ departmentId, intervalMin, minPassMin, schedule
     name,
     start,
     end,
+    days,
     breaks: breaks.map(({ label, start: breakStart, durationMinutes }) => ({ label, start: breakStart, durationMinutes }))
   });
 
@@ -103,6 +120,35 @@ export function ScheduleEditor({ departmentId, intervalMin, minPassMin, schedule
           <input type="time" value={end} onChange={(event) => setEnd(event.target.value)} aria-label="Sluttid" />
         </div>
       </div>
+
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium text-ink">Gäller dessa dagar</legend>
+        <div className="flex flex-wrap gap-1.5">
+          {WEEKDAY_LABELS.map((label, day) => {
+            const selected = days.includes(day);
+            return (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => toggleDay(day)}
+                className={cn(
+                  "min-w-[3.25rem] rounded-xl border px-3 py-2 text-sm font-semibold",
+                  selected
+                    ? "border-teal bg-teal text-white"
+                    : "border-stone-300 text-stone-500 hover:border-teal hover:text-teal dark:border-[#475569] dark:text-stone-400",
+                  day >= 5 && !selected && "border-dashed"
+                )}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        {days.length === 0 ? (
+          <p className="text-xs text-red-600 dark:text-red-400">Välj minst en dag.</p>
+        ) : null}
+      </fieldset>
 
       <div className="space-y-2">
         <p className="text-sm font-medium text-ink">Raster</p>
@@ -186,7 +232,8 @@ export function ScheduleEditor({ departmentId, intervalMin, minPassMin, schedule
         <SubmitButton
           label={schedule ? "Spara schema" : "Skapa schema"}
           pendingLabel="Sparar..."
-          className="rounded-2xl bg-ink px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal dark:bg-teal dark:hover:bg-[#3d9298]"
+          disabled={days.length === 0}
+          className="disabled:cursor-not-allowed disabled:opacity-40 rounded-2xl bg-ink px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal dark:bg-teal dark:hover:bg-[#3d9298]"
         />
         {schedule ? (
           <button

@@ -16,6 +16,8 @@ export type ScheduleInput = {
   name: string;
   startMinute: number;
   endMinute: number;
+  // Veckodagar som bitmask: bit 0 = måndag … bit 6 = söndag. Saknas = alla dagar.
+  daysMask?: number;
   breaks: Array<{ label: string; startMinute: number; durationMinutes: number }>;
 };
 
@@ -93,6 +95,76 @@ function localTime(day: { year: number; month: number; day: number }, minuteOfDa
   return naive - zoneOffsetMs(firstGuess);
 }
 
+// ---------- Veckodagar ----------
+
+export const ALL_DAYS_MASK = 0b1111111;
+export const WEEKDAY_LABELS = ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"] as const;
+
+export function daysToMask(days: number[]) {
+  return days.reduce((mask, day) => mask | (1 << day), 0);
+}
+
+export function maskToDays(mask: number) {
+  return WEEKDAY_LABELS.map((_, day) => day).filter((day) => (mask & (1 << day)) !== 0);
+}
+
+// T.ex. "Mån–tor", "Fre", "Lör, sön" eller "Alla dagar".
+export function formatDays(mask: number) {
+  const days = maskToDays(mask);
+  if (days.length === 7) return "Alla dagar";
+  if (days.length === 0) return "Inga dagar";
+
+  const runs: number[][] = [];
+  for (const day of days) {
+    const run = runs[runs.length - 1];
+    if (run && run[run.length - 1] === day - 1) run.push(day);
+    else runs.push([day]);
+  }
+
+  const text = runs
+    .map((run) =>
+      run.length >= 3
+        ? `${WEEKDAY_LABELS[run[0]]}–${WEEKDAY_LABELS[run[run.length - 1]].toLowerCase()}`
+        : run.map((day) => WEEKDAY_LABELS[day]).join(", ")
+    )
+    .join(", ");
+  return text.charAt(0) + text.slice(1).toLowerCase();
+}
+
+// Veckodag (0 = måndag) för ett lokalt datum.
+function weekdayOf(day: { year: number; month: number; day: number }) {
+  return (new Date(Date.UTC(day.year, day.month, day.day)).getUTCDay() + 6) % 7;
+}
+
+// ---------- Virtuell tid (debug) ----------
+
+// "2026-12-04T05:55" i svensk tid, för <input type="datetime-local">.
+export function toLocalInputValue(ms: number) {
+  const local = new Date(ms + zoneOffsetMs(ms));
+  return local.toISOString().slice(0, 16);
+}
+
+// Tolkar "2026-12-04T05:55" som svensk tid. Ogiltigt värde ger null.
+export function fromLocalInputValue(value: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
+  if (!match) return null;
+  const [, year, month, day, hour, minute] = match.map(Number);
+  return localTime({ year, month: month - 1, day }, hour * 60 + minute);
+}
+
+// T.ex. "fre 4 dec. 05:55:12".
+export function formatDateTime(ms: number) {
+  return new Intl.DateTimeFormat("sv-SE", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    timeZone: APP_TIME_ZONE
+  }).format(ms);
+}
+
 // ---------- Schema ----------
 
 export function shiftLengthMinutes(startMinute: number, endMinute: number) {
@@ -107,7 +179,8 @@ function breakMinuteInShift(breakMinute: number, shiftStartMinute: number) {
 }
 
 // Väljer det schema vars start ligger närmast i tid, bland de som pågår eller
-// börjar inom SCHEDULE_LEAD_MINUTES. Kör avdelningen utan raster, eller
+// börjar inom SCHEDULE_LEAD_MINUTES och gäller den veckodag skiftet börjar
+// (ett nattskift fredag 22:00–06:00 räknas till fredag). Kör avdelningen utan raster, eller
 // passar inget schema, roterar det i stället hela tiden i fasta intervall.
 export function buildLiveSchedule({
   mode,
@@ -133,6 +206,7 @@ export function buildLiveSchedule({
     for (const schedule of schedules) {
       for (const dayOffset of [-1, 0, 1]) {
         const day = localDay(now, dayOffset);
+        if (((schedule.daysMask ?? ALL_DAYS_MASK) & (1 << weekdayOf(day))) === 0) continue;
         const startAt = localTime(day, schedule.startMinute);
         const endAt = localTime(day, schedule.startMinute + shiftLengthMinutes(schedule.startMinute, schedule.endMinute));
 

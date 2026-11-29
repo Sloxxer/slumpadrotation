@@ -86,6 +86,8 @@ model Rotation {
   score        Int
   // Ögonblicksbild (JSON) av tider och raster som gällde när rotationen skapades.
   liveSchedule String?
+  // JSON-lista med id:n för personer som var med på skiftet men stod utanför rotationen.
+  benchedPersonIds String?
   departmentId String
   groupId      String
   department   Department           @relation(fields: [departmentId], references: [id], onDelete: Cascade)
@@ -151,6 +153,8 @@ model WorkSchedule {
   name         String
   startMinute  Int
   endMinute    Int
+  // Veckodagar schemat gäller, som bitmask: bit 0 = måndag … bit 6 = söndag (127 = alla dagar).
+  daysMask     Int             @default(127)
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
   departmentId String

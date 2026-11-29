@@ -5,7 +5,7 @@ import { PageShell } from "@/components/page-shell";
 import { StatusMessage } from "@/components/status-message";
 import { requireDepartmentAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { formatDate } from "@/lib/utils";
+import { formatDate, parseIdList } from "@/lib/utils";
 
 export default async function RotationHistoryPage({
   params,
@@ -58,6 +58,14 @@ export default async function RotationHistoryPage({
       }
     }
   });
+
+  // Namn på dem som stod utanför (sparas som id:n på rotationen).
+  const benchedIds = [...new Set(rotations.flatMap((rotation) => parseIdList(rotation.benchedPersonIds)))];
+  const benchedNames = new Map(
+    (
+      await prisma.person.findMany({ where: { id: { in: benchedIds } }, select: { id: true, name: true } })
+    ).map((person) => [person.id, person.name])
+  );
 
   return (
     <PageShell
@@ -131,6 +139,14 @@ export default async function RotationHistoryPage({
                     </div>
                   ))}
                 </div>
+                {parseIdList(rotation.benchedPersonIds).length > 0 ? (
+                  <p className="mt-3 text-sm text-stone-500">
+                    Utanför rotation:{" "}
+                    {parseIdList(rotation.benchedPersonIds)
+                      .map((personId) => benchedNames.get(personId) ?? "Borttagen person")
+                      .join(", ")}
+                  </p>
+                ) : null}
               </div>
             ))}
           </div>
