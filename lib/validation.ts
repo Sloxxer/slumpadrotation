@@ -87,6 +87,9 @@ export const scheduleSchema = z
     name: z.string().trim().min(1, "Ange ett namn för schemat.").max(40, "Namnet är för långt."),
     start: timeSchema("Ange en giltig starttid."),
     end: timeSchema("Ange en giltig sluttid."),
+    days: z
+      .array(z.coerce.number().int().min(0).max(6))
+      .min(1, "Välj minst en veckodag som schemat gäller."),
     breaks: z
       .array(
         z.object({

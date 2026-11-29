@@ -418,12 +418,13 @@ export default async function AdminPage({
       {tab === "tools" ? (
         <div className="grid gap-5 md:grid-cols-2">
           <Panel className="space-y-3">
-            <h2 className="text-lg font-semibold text-ink">Simulering</h2>
+            <h2 className="text-lg font-semibold text-ink">Debug</h2>
             <p className="text-sm text-stone-500">
-              Kör rotationsalgoritmen många gånger i rad och se hur jämnt zoner och grannar fördelas över tid.
+              Testa rotationer med virtuell tid och spola tiden, spela upp animationerna och simulera många rotationer i
+              rad. Inget sparas och historiken påverkas inte.
             </p>
-            <Link href="/admin/simulation" className={cn(primaryButton, "inline-flex")}>
-              Öppna simuleringen
+            <Link href="/admin/debug" className={cn(primaryButton, "inline-flex")}>
+              Öppna debugpanelen
             </Link>
           </Panel>
           <Panel className="space-y-3">

@@ -7,7 +7,7 @@ import { ScheduleEditor } from "@/components/schedule-editor";
 import { StatusMessage } from "@/components/status-message";
 import { SubmitButton } from "@/components/submit-button";
 import { requireDepartmentAuth } from "@/lib/auth";
-import { SCHEDULE_LEAD_MINUTES, minuteToTime } from "@/lib/live-rotation";
+import { SCHEDULE_LEAD_MINUTES, WEEKDAY_LABELS, formatDays, minuteToTime } from "@/lib/live-rotation";
 import { prisma } from "@/lib/prisma";
 import { cn } from "@/lib/utils";
 
@@ -65,6 +65,18 @@ export default async function DepartmentSchedulePage({
       </PageShell>
     );
   }
+
+  // Två scheman med samma starttid samma dag går inte att skilja åt.
+  const conflicts = department.schedules.flatMap((schedule, index) =>
+    department.schedules.slice(index + 1).flatMap((other) => {
+      const sharedDays = schedule.daysMask & other.daysMask;
+      if (schedule.startMinute !== other.startMinute || sharedDays === 0) return [];
+      const dayNames = WEEKDAY_LABELS.filter((_, day) => (sharedDays & (1 << day)) !== 0).join(", ").toLowerCase();
+      return [
+        `${schedule.name} och ${other.name} börjar båda ${minuteToTime(schedule.startMinute)} (${dayNames}). Bara ett av dem kommer att användas.`
+      ];
+    })
+  );
 
   return (
     <PageShell
@@ -143,8 +155,9 @@ export default async function DepartmentSchedulePage({
         <div>
           <h2 className="text-lg font-semibold text-ink">Scheman</h2>
           <p className="mt-1 text-sm text-stone-500">
-            När en rotation skapas används det schema vars start ligger närmast i tid – från {SCHEDULE_LEAD_MINUTES}{" "}
-            minuter före start till schemats slut. Passar inget schema byter rotationen utan raster. Scheman används bara
+            När en rotation skapas används det schema som gäller den veckodagen och vars start ligger närmast i tid –
+            från {SCHEDULE_LEAD_MINUTES} minuter före start till schemats slut. Ett nattskift räknas till dagen det
+            börjar. Passar inget schema byter rotationen utan raster. Scheman används bara
             när läget är &quot;Enligt schema med raster&quot;.
           </p>
           {department.liveMode !== "schedule" ? (
@@ -152,12 +165,20 @@ export default async function DepartmentSchedulePage({
               Läget är inte &quot;Enligt schema med raster&quot; just nu, så schemana används inte.
             </p>
           ) : null}
+          {conflicts.map((conflict) => (
+            <p key={conflict} className="mt-2 text-sm text-red-700 dark:text-red-400">
+              {conflict}
+            </p>
+          ))}
         </div>
 
         {department.schedules.map((schedule) => (
           <details key={schedule.id} className="rounded-2xl border border-stone-200 dark:border-[#334155]">
             <summary className="cursor-pointer select-none px-4 py-3 text-sm">
               <span className="font-semibold text-ink">{schedule.name}</span>
+              <span className="ml-2 rounded-full bg-teal/10 px-2 py-0.5 text-xs font-semibold text-teal">
+                {formatDays(schedule.daysMask)}
+              </span>
               <span className="ml-2 text-stone-500">
                 {minuteToTime(schedule.startMinute)}–{minuteToTime(schedule.endMinute)} •{" "}
                 {schedule.breaks.length === 0

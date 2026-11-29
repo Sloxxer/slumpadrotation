@@ -23,7 +23,8 @@ import {
   registerFailedLogin
 } from "@/lib/login-lock";
 import { prisma } from "@/lib/prisma";
-import { buildLiveSchedule, type LiveMode } from "@/lib/live-rotation";
+import { parseIdList } from "@/lib/utils";
+import { buildLiveSchedule, daysToMask, type LiveMode } from "@/lib/live-rotation";
 import { generateRotation } from "@/lib/rotation";
 import {
   departmentSchema,
@@ -824,7 +825,8 @@ export async function saveScheduleAction(formData: FormData) {
     redirect(withError(schedulePath(departmentId), parsed.error.issues[0]?.message ?? "Ogiltigt schema."));
   }
 
-  const { name, start, end, breaks } = parsed.data;
+  const { name, start, end, days, breaks } = parsed.data;
+  const daysMask = daysToMask(days);
   const breakRows = breaks.map((item) => ({
     label: item.label,
     startMinute: item.start,
@@ -840,14 +842,14 @@ export async function saveScheduleAction(formData: FormData) {
     await prisma.$transaction([
       prisma.workSchedule.update({
         where: { id: scheduleId },
-        data: { name, startMinute: start, endMinute: end }
+        data: { name, startMinute: start, endMinute: end, daysMask }
       }),
       prisma.scheduleBreak.deleteMany({ where: { scheduleId } }),
       prisma.scheduleBreak.createMany({ data: breakRows.map((row) => ({ ...row, scheduleId })) })
     ]);
   } else {
     await prisma.workSchedule.create({
-      data: { departmentId, name, startMinute: start, endMinute: end, breaks: { create: breakRows } }
+      data: { departmentId, name, startMinute: start, endMinute: end, daysMask, breaks: { create: breakRows } }
     });
   }
 
@@ -1239,8 +1241,11 @@ export async function generateRotationAction(formData: FormData) {
         group,
         zones: zonesForGeneration,
         people: activePeople,
-        previousRotations: previousRotations.map((r) => ({ assignments: r.assignments })),
-        iterations: 750
+        previousRotations: previousRotations.map((r) => ({
+          assignments: r.assignments,
+          benchedPersonIds: parseIdList(r.benchedPersonIds)
+        })),
+        iterations: 60
       });
 
       const createdRotation = await tx.rotation.create({
@@ -1249,6 +1254,7 @@ export async function generateRotationAction(formData: FormData) {
           groupId,
           score: generatedRotation.score,
           liveSchedule: liveSchedule ? JSON.stringify(liveSchedule) : null,
+          benchedPersonIds: JSON.stringify(generatedRotation.benched.map((person) => person.personId)),
           assignments: {
             create: generatedRotation.assignments.map((assignment) => ({
               zoneId: assignment.zoneId,
@@ -1275,7 +1281,8 @@ export async function generateRotationAction(formData: FormData) {
         groupId,
         score: generated.score,
         assignments: generated.assignments.length,
-        temporaryZones: temporaryZoneCount
+        temporaryZones: temporaryZoneCount,
+        benched: generated.benched.length
       }
     });
 
