@@ -6,7 +6,8 @@ import {
   renameDepartmentAction,
   setDepartmentArchivedAction,
   unlockLoginAction,
-  updateDepartmentPasswordWordAction
+  updateDepartmentPasswordWordAction,
+  updateHolidaySettingsAction
 } from "@/app/actions";
 import { EmptyState, Panel } from "@/components/cards";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
@@ -16,10 +17,14 @@ import { StatusMessage } from "@/components/status-message";
 import { SubmitButton } from "@/components/submit-button";
 import { parseAdminLogMetadata } from "@/lib/admin";
 import { requireSiteAdminAuth } from "@/lib/auth";
+import { countdownText, holidayStateAt, stockholmDate } from "@/lib/holiday";
+import { getHolidaySettings } from "@/lib/holiday-settings";
 import { prisma } from "@/lib/prisma";
 import { cn, formatDate } from "@/lib/utils";
 
-type AdminTab = "departments" | "transfer" | "locks" | "log" | "tools";
+type AdminTab = "departments" | "transfer" | "locks" | "log" | "holiday" | "tools";
+
+const MONTHS = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
 
 const primaryButton =
   "rounded-2xl bg-ink px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal dark:bg-teal dark:hover:bg-[#3d9298]";
@@ -37,7 +42,11 @@ export default async function AdminPage({
   await requireSiteAdminAuth();
 
   const tab: AdminTab =
-    query.tab === "transfer" || query.tab === "locks" || query.tab === "log" || query.tab === "tools"
+    query.tab === "transfer" ||
+    query.tab === "locks" ||
+    query.tab === "log" ||
+    query.tab === "holiday" ||
+    query.tab === "tools"
       ? query.tab
       : "departments";
 
@@ -112,6 +121,7 @@ export default async function AdminPage({
       href: "/admin?tab=locks"
     },
     { key: "log", label: "Systemlogg", href: "/admin?tab=log" },
+    { key: "holiday", label: "Julpynt", href: "/admin?tab=holiday" },
     { key: "tools", label: "Verktyg", href: "/admin?tab=tools" }
   ];
 
@@ -415,6 +425,8 @@ export default async function AdminPage({
         </Panel>
       ) : null}
 
+      {tab === "holiday" ? <HolidaySettingsPanel /> : null}
+
       {tab === "tools" ? (
         <div className="grid gap-5 md:grid-cols-2">
           <Panel className="space-y-3">
@@ -440,5 +452,141 @@ export default async function AdminPage({
         </div>
       ) : null}
     </PageShell>
+  );
+}
+
+async function HolidaySettingsPanel() {
+  const settings = await getHolidaySettings();
+  const today = stockholmDate(Date.now());
+  const state = holidayStateAt(settings, today);
+  const checkbox = (name: keyof typeof settings, label: string, hint?: string) => (
+    <label className="flex items-start gap-3 rounded-2xl border border-stone-200 p-3 text-sm dark:border-[#334155]">
+      <input
+        type="checkbox"
+        name={name}
+        defaultChecked={Boolean(settings[name])}
+        className="mt-0.5 size-4 min-h-0 w-4 rounded border-stone-300 p-0"
+      />
+      <span>
+        <span className="font-semibold text-ink">{label}</span>
+        {hint ? <span className="mt-0.5 block text-stone-500">{hint}</span> : null}
+      </span>
+    </label>
+  );
+  const dateFields = (prefix: "start" | "end", label: string) => (
+    <div className="space-y-1">
+      <p className="text-sm font-medium text-ink">{label}</p>
+      <div className="flex gap-2">
+        <input
+          name={`${prefix}Day`}
+          type="number"
+          min={1}
+          max={31}
+          defaultValue={settings[`${prefix}Day`]}
+          aria-label={`${label}, dag`}
+          className="w-20"
+        />
+        <select name={`${prefix}Month`} defaultValue={settings[`${prefix}Month`]} aria-label={`${label}, månad`}>
+          {MONTHS.map((month, index) => (
+            <option key={month} value={index + 1}>
+              {month}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
+
+  return (
+    <Panel className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-ink">Julpynt</h2>
+          <p className="mt-1 text-sm text-stone-500">
+            Snö, barrgirlang runt sidhuvudet, julgran och nedräkning till julafton. Pyntet växer i fyra nivåer ju
+            närmare julafton det är och syns på alla sidor (i live-vyn bara snö och nedräkning).
+          </p>
+        </div>
+        <Link href="/admin/debug?tab=holiday" className={secondaryButton}>
+          Förhandsgranska datum
+        </Link>
+      </div>
+
+      <p className="rounded-2xl bg-sand px-4 py-3 text-sm text-stone-700 dark:text-stone-300">
+        Idag ({today.day} {MONTHS[today.month - 1]}):{" "}
+        {state.active ? `pyntet syns på nivå ${state.level} • ${countdownText(state.daysToEve)}` : "pyntet syns inte"}
+      </p>
+
+      <form action={updateHolidaySettingsAction} className="space-y-5">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {checkbox("enabled", "Visa julpynt", "Huvudbrytare – stänger av allt pynt.")}
+          {checkbox("snow", "Snö i bakgrunden")}
+          {checkbox("garland", "Girlang runt sidhuvudet")}
+          {checkbox("tree", "Julgran nere till höger", "Visas inte på mobil.")}
+          {checkbox("countdown", "Nedräkning till julafton")}
+        </div>
+
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold text-ink">Mängd snö</h3>
+          <p className="text-sm text-stone-500">
+            I procent av standard: 100 % är standard, 200 % dubbelt så mycket och 0 % inget. Snöfallet anpassas efter
+            skärmens storlek och snötäcket efter skärmens höjd, så det ser likadant ut på stora och små skärmar.
+          </p>
+          <div className="flex flex-wrap gap-4">
+            {(
+              [
+                ["snowfallPercent", "Snöfall", "Hur tätt det snöar"],
+                ["snowDriftPercent", "Snötäcke", "Hur högt snön lägger sig längst ned"]
+              ] as const
+            ).map(([name, label, hint]) => (
+              <label key={name} className="space-y-1 text-sm">
+                <span className="block font-medium text-ink">{label}</span>
+                <span className="flex items-center gap-2">
+                  <input name={name} type="number" min={0} max={300} step={10} defaultValue={settings[name]} className="w-24" />
+                  <span className="text-stone-500">%</span>
+                </span>
+                <span className="block text-xs text-stone-500">{hint}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold text-ink">Period</h3>
+          <div className="flex flex-wrap gap-6">
+            {dateFields("start", "Visa från")}
+            {dateFields("end", "Visa till och med")}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold text-ink">Nivåer</h3>
+          <p className="text-sm text-stone-500">
+            Nivå 1 gäller från periodens start. Ange vilken dag i december nivå 2, 3 och 4 börjar. Efter julafton
+            ligger nivå 4 kvar till periodens slut.
+          </p>
+          <div className="flex flex-wrap gap-4">
+            {(
+              [
+                ["level2Day", "Nivå 2 från", "Kulor och de första julstjärnorna"],
+                ["level3Day", "Nivå 3 från", "Fler julstjärnor, bär, blinkande ljus"],
+                ["level4Day", "Nivå 4 från", "Fullt pynt, stjärna och paket"]
+              ] as const
+            ).map(([name, label, hint]) => (
+              <label key={name} className="space-y-1 text-sm">
+                <span className="block font-medium text-ink">{label}</span>
+                <span className="flex items-center gap-2">
+                  <input name={name} type="number" min={1} max={31} defaultValue={settings[name]} className="w-20" />
+                  <span className="text-stone-500">december</span>
+                </span>
+                <span className="block text-xs text-stone-500">{hint}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <SubmitButton label="Spara julpynt" pendingLabel="Sparar..." className={primaryButton} />
+      </form>
+    </Panel>
   );
 }

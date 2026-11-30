@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { HeaderClock } from "@/components/header-clock";
+import { HeaderGarland, HolidayCountdown } from "@/components/holiday";
 import { cn } from "@/lib/utils";
 
 type Breadcrumb = {
@@ -26,6 +27,7 @@ export function PageShell({
   return (
     <main className="space-y-8">
       <header className="relative rounded-[2rem] border border-white/60 bg-white/80 p-6 shadow-panel backdrop-blur dark:border-white/10 dark:bg-[#1e293b]/80">
+        <HeaderGarland />
         <div className="absolute right-6 top-6">
           <HeaderClock />
         </div>
@@ -48,9 +50,12 @@ export function PageShell({
 
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="space-y-3 pr-24 lg:pr-28">
-            <span className="inline-flex rounded-full bg-accent/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em] text-accent">
-              Slumpad rotation
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex rounded-full bg-accent/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em] text-accent">
+                Slumpad rotation
+              </span>
+              <HolidayCountdown />
+            </div>
             <div>
               <h1 className="text-3xl font-semibold tracking-tight text-ink">{title}</h1>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-stone-600 dark:text-stone-400">{description}</p>

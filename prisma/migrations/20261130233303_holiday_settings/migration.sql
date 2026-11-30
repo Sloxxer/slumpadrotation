@@ -1,0 +1,17 @@
+-- CreateTable
+CREATE TABLE "HolidaySettings" (
+    "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT DEFAULT 1,
+    "enabled" BOOLEAN NOT NULL DEFAULT true,
+    "snow" BOOLEAN NOT NULL DEFAULT true,
+    "garland" BOOLEAN NOT NULL DEFAULT true,
+    "tree" BOOLEAN NOT NULL DEFAULT true,
+    "countdown" BOOLEAN NOT NULL DEFAULT true,
+    "startMonth" INTEGER NOT NULL DEFAULT 12,
+    "startDay" INTEGER NOT NULL DEFAULT 1,
+    "endMonth" INTEGER NOT NULL DEFAULT 1,
+    "endDay" INTEGER NOT NULL DEFAULT 6,
+    "level2Day" INTEGER NOT NULL DEFAULT 8,
+    "level3Day" INTEGER NOT NULL DEFAULT 15,
+    "level4Day" INTEGER NOT NULL DEFAULT 21,
+    "updatedAt" DATETIME NOT NULL
+);

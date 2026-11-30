@@ -175,3 +175,25 @@ model ScheduleBreak {
 
   @@index([scheduleId])
 }
+
+// Julpynt för hela sidan. En enda rad (id = 1); saknas den gäller standardvärdena.
+// Datum anges som månad/dag (svensk tid). Nivåerna börjar på dessa dagar i december.
+model HolidaySettings {
+  id          Int      @id @default(1)
+  enabled     Boolean  @default(true)
+  snow        Boolean  @default(true)
+  garland     Boolean  @default(true)
+  tree        Boolean  @default(true)
+  countdown   Boolean  @default(true)
+  // Mängd i procent av standard (100 = standard, 0 = inget, max 300).
+  snowfallPercent  Int @default(100)
+  snowDriftPercent Int @default(100)
+  startMonth  Int      @default(12)
+  startDay    Int      @default(1)
+  endMonth    Int      @default(1)
+  endDay      Int      @default(6)
+  level2Day   Int      @default(8)
+  level3Day   Int      @default(15)
+  level4Day   Int      @default(21)
+  updatedAt   DateTime @updatedAt
+}

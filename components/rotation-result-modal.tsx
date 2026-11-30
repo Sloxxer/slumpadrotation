@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { HolidayCountdown } from "@/components/holiday";
 import { LiveStatus, RotationBoard, useLiveState, type BoardAssignment } from "@/components/rotation-board";
 import type { LiveSchedule } from "@/lib/live-rotation";
 import { cn } from "@/lib/utils";
@@ -96,7 +97,9 @@ export function RotationResultModal({
   }, [keepAwake]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 px-4 py-6 backdrop-blur-sm dark:bg-black/60">
+    // !m-0: fönstret ligger i PageShells <main class="space-y-8">, vars marginal
+    // annars flyttar ner det fasta lagret 2rem och lämnar en odämpad remsa överst.
+    <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-ink/45 px-4 py-6 backdrop-blur-sm dark:bg-black/60">
       <div
         ref={panelRef}
         className={cn(
@@ -127,9 +130,12 @@ export function RotationResultModal({
 
         <div className="space-y-6">
           <div className={cn("space-y-3", liveSchedule ? "pr-40" : "pr-12")}>
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-stone-500 dark:text-stone-400">
-              {liveSchedule ? "Live-rotation" : "Ny rotation"}
-            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-stone-500 dark:text-stone-400">
+                {liveSchedule ? "Live-rotation" : "Ny rotation"}
+              </p>
+              <HolidayCountdown />
+            </div>
             <h2 className="text-3xl font-semibold text-ink md:text-4xl">{departmentName}</h2>
           </div>
 

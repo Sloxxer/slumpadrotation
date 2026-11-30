@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Panel } from "@/components/cards";
 import { AnimationPlayground } from "@/components/debug/animation-playground";
+import { HolidayPreview } from "@/components/debug/holiday-preview";
 import { LiveDebugger, type DebugDepartment } from "@/components/debug/live-debugger";
 import { PageShell } from "@/components/page-shell";
 import { RotationSimulator } from "@/components/rotation-simulator";
@@ -8,7 +9,7 @@ import { requireSiteAdminAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { cn, parseIdList } from "@/lib/utils";
 
-type DebugTab = "live" | "animation" | "simulation";
+type DebugTab = "live" | "animation" | "simulation" | "holiday";
 
 const tabs: Array<{ key: DebugTab; label: string; description: string }> = [
   {
@@ -20,6 +21,11 @@ const tabs: Array<{ key: DebugTab; label: string; description: string }> = [
     key: "animation",
     label: "Animationer",
     description: "Spela upp slumpanimationen, zonbyten och rast för hand."
+  },
+  {
+    key: "holiday",
+    label: "Julpynt",
+    description: "Förhandsvisa julpyntet för valfritt datum, på alla sidor, utan att ändra inställningarna."
   },
   {
     key: "simulation",
@@ -37,7 +43,8 @@ export default async function AdminDebugPage({
 }) {
   await requireSiteAdminAuth();
   const query = await searchParams;
-  const tab: DebugTab = query.tab === "animation" || query.tab === "simulation" ? query.tab : "live";
+  const tab: DebugTab =
+    query.tab === "animation" || query.tab === "simulation" || query.tab === "holiday" ? query.tab : "live";
 
   const rows = await prisma.department.findMany({
     where: { archived: false },
@@ -156,7 +163,13 @@ export default async function AdminDebugPage({
       ) : (
         <Panel className="space-y-5">
           <p className="text-sm text-stone-500">{active.description}</p>
-          {tab === "live" ? <LiveDebugger departments={departments} /> : <AnimationPlayground departments={departments} />}
+          {tab === "live" ? (
+            <LiveDebugger departments={departments} />
+          ) : tab === "holiday" ? (
+            <HolidayPreview />
+          ) : (
+            <AnimationPlayground departments={departments} />
+          )}
         </Panel>
       )}
     </PageShell>

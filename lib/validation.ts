@@ -120,3 +120,42 @@ export const scheduleSchema = z
       }
     });
   });
+
+// ---------- Julpynt ----------
+
+const monthSchema = z.coerce.number().int().min(1, "Ogiltig månad.").max(12, "Ogiltig månad.");
+const daySchema = z.coerce.number().int().min(1, "Ogiltig dag.").max(31, "Ogiltig dag.");
+const decemberDaySchema = z.coerce
+  .number()
+  .int()
+  .min(1, "Nivåerna måste börja mellan 1 och 31 december.")
+  .max(31, "Nivåerna måste börja mellan 1 och 31 december.");
+
+export const holidaySettingsSchema = z
+  .object({
+    enabled: z.boolean(),
+    snow: z.boolean(),
+    garland: z.boolean(),
+    tree: z.boolean(),
+    countdown: z.boolean(),
+    snowfallPercent: z.coerce
+      .number()
+      .int()
+      .min(0, "Mängden snöfall måste vara mellan 0 och 300 %.")
+      .max(300, "Mängden snöfall måste vara mellan 0 och 300 %."),
+    snowDriftPercent: z.coerce
+      .number()
+      .int()
+      .min(0, "Mängden snötäcke måste vara mellan 0 och 300 %.")
+      .max(300, "Mängden snötäcke måste vara mellan 0 och 300 %."),
+    startMonth: monthSchema,
+    startDay: daySchema,
+    endMonth: monthSchema,
+    endDay: daySchema,
+    level2Day: decemberDaySchema,
+    level3Day: decemberDaySchema,
+    level4Day: decemberDaySchema
+  })
+  .refine((value) => value.level2Day < value.level3Day && value.level3Day < value.level4Day, {
+    message: "Nivåerna måste börja i ordning: nivå 2 före nivå 3 före nivå 4."
+  });
