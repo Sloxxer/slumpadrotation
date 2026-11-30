@@ -29,6 +29,7 @@ import { generateRotation } from "@/lib/rotation";
 import {
   departmentSchema,
   groupSchema,
+  holidaySettingsSchema,
   liveSettingsSchema,
   peopleChangesSchema,
   personSchema,
@@ -57,7 +58,7 @@ function peoplePath(departmentId: string, groupId?: string) {
 
 // Adminpanelens flikar. `departmentId` fäller ut inställningarna för den
 // avdelningen igen efter att en åtgärd sparats.
-function adminPath(tab?: "locks" | "log" | "tools" | "transfer", departmentId?: string) {
+function adminPath(tab?: "locks" | "log" | "tools" | "transfer" | "holiday", departmentId?: string) {
   const params = new URLSearchParams();
   if (tab) params.set("tab", tab);
   if (departmentId) params.set("dept", departmentId);
@@ -392,6 +393,52 @@ export async function transferPeopleAction(formData: FormData) {
   }
   revalidatePath("/admin");
   redirect(withSuccess(returnPath, message));
+}
+
+export async function updateHolidaySettingsAction(formData: FormData) {
+  await requireSiteAdminAuth();
+  const returnPath = adminPath("holiday");
+  const checked = (key: string) => getString(formData, key) === "on";
+
+  const parsed = holidaySettingsSchema.safeParse({
+    enabled: checked("enabled"),
+    snow: checked("snow"),
+    garland: checked("garland"),
+    tree: checked("tree"),
+    countdown: checked("countdown"),
+    snowfallPercent: getString(formData, "snowfallPercent"),
+    snowDriftPercent: getString(formData, "snowDriftPercent"),
+    startMonth: getString(formData, "startMonth"),
+    startDay: getString(formData, "startDay"),
+    endMonth: getString(formData, "endMonth"),
+    endDay: getString(formData, "endDay"),
+    level2Day: getString(formData, "level2Day"),
+    level3Day: getString(formData, "level3Day"),
+    level4Day: getString(formData, "level4Day")
+  });
+
+  if (!parsed.success) {
+    redirect(withError(returnPath, parsed.error.issues[0]?.message ?? "Ogiltiga inställningar."));
+  }
+
+  await prisma.holidaySettings.upsert({
+    where: { id: 1 },
+    create: { id: 1, ...parsed.data },
+    update: parsed.data
+  });
+
+  await logAdminEvent({
+    eventType: "admin.holiday.updated",
+    message: parsed.data.enabled ? "Inställningarna för julpyntet uppdaterades." : "Julpyntet stängdes av.",
+    metadata: {
+      enabled: parsed.data.enabled,
+      levels: `${parsed.data.level2Day}/${parsed.data.level3Day}/${parsed.data.level4Day}`
+    }
+  });
+
+  // Julpyntet syns på alla sidor via rotlayouten.
+  revalidatePath("/", "layout");
+  redirect(withSuccess(returnPath, "Julpyntet sparades."));
 }
 
 export async function updateDepartmentPasswordWordAction(formData: FormData) {

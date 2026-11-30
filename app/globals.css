@@ -117,3 +117,42 @@ button {
     animation: none;
   }
 }
+
+/* Julpynt: snö som faller i bakgrunden och blinkande ljus. */
+@keyframes holiday-fall {
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(var(--holiday-drift, 0px), calc(100vh + 20px));
+  }
+}
+
+@keyframes holiday-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.holiday-flake {
+  animation: holiday-fall linear infinite;
+  will-change: transform;
+}
+
+.holiday-twinkle {
+  animation: holiday-twinkle 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holiday-snow {
+    display: none;
+  }
+
+  .holiday-twinkle {
+    animation: none;
+  }
+}
